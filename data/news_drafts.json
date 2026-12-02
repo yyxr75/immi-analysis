@@ -1,6 +1,22 @@
 {
  "items": [
   {
+   "id": "proc-unparsed-dff5af4ea1",
+   "found": "2026-12-02",
+   "kind": "processing banner not recognised",
+   "visas": [
+    "189",
+    "190",
+    "491"
+   ],
+   "text": {
+    "189": "We prioritise applications for the Skilled – Independent (subclass 189) visa (Points-tested stream) under Ministerial Direction No. 122 . We are currently processing applications that were lodged in or before: October 2026 – Construction, Healthcare, Teaching, Agriculture, Aquaculture, Fishing, and Resources sectors, or in Australia's law enforcement and defence interests. June 2026 – Visa applications where the primary applicant was in Australia at the time they lodged their application. June 2026 – Visa applications where the primary applicant was outside of Australia at the time they lodged their application and whose application is not combined with another person’s application at any time. June 2026 – All other visa applications from applicants who were outside Australia when they applied.",
+    "190": "We prioritise applications for the Skilled – Nominated (subclass 190) visa under Ministerial Direction No. 122 . We are currently processing applications that were lodged in or before: October 2026 – Construction, Healthcare, Teaching, Agriculture, Aquaculture, Fishing, and Resources sectors, or in Australia's law enforcement and defence interests. August 2026 – Visa applications where the primary applicant was in Australia at the time they lodged their application. February 2025 – Visa applications where the primary applicant was outside of Australia at the time they lodged their application and whose application is not combined with another person’s application at any time. February 2025 – All other visa applications from applicants who were outside Australia when they applied.",
+    "491": "We prioritise applications for the Skilled Work Regional (Provisional) (subclass 491) visa under Ministerial Direction No. 122 . We are currently processing applications that were lodged in or before: July 2025 – Construction, Healthcare, Teaching, Agriculture, Aquaculture, Fishing, and Resources sectors, or in Australia's law enforcement and defence interests. March 2025 – Visa applications where the primary applicant was in Australia at the time they lodged their application. February 2025 – Visa applications where the primary applicant was outside of Australia at the time they lodged their application and whose application is not combined with another person’s application at any time. February 2025 – All other visa applications from applicants who were outside Australia when they applied."
+   },
+   "url": "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-processing-times/visa-processing-priorities/skilled-visa"
+  },
+  {
    "id": "leg-F2026L01615",
    "found": "2026-11-27",
    "kind": "new instrument",
