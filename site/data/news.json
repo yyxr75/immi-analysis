@@ -2,6 +2,33 @@
  "note": "官方动态. Only official sources. 'how': auto = numbers copied from an official table; review = Chinese reading checked by the owner before publishing. Drafts live in data/news_drafts.json, never under site/.",
  "items": [
   {
+   "id": "2026-12-03-eoi-2026-11",
+   "date": "2026-12-03",
+   "type": "round",
+   "tag": "EOI 看板",
+   "title": "SkillSelect EOI 看板更新到 2026年11月",
+   "points": [
+    "各职业排队人数、分数分布、获邀率已同步更新。"
+   ],
+   "src": {
+    "name": "就业与劳资关系部 · SkillSelect EOI 看板",
+    "url": "https://api.dynamic.reports.employment.gov.au/anonap/extensions/hSKLS02_SkillSelect_EOI_Data/hSKLS02_SkillSelect_EOI_Data.html"
+   },
+   "checked": "2026-12-03",
+   "how": "auto",
+   "go": {
+    "label": "看你的职业 → 我的 · 自选职业",
+    "hash": "#/watch"
+   },
+   "detail": {
+    "summary": [
+     "SkillSelect EOI 看板（由就业与劳资关系部发布）已刷新，数据更新到 2026年11月。",
+     "本站已同步更新各职业的排队人数、分数分布和历史获邀率。这是一条数据更新通知，没有需要翻译的官方公告原文。"
+    ],
+    "parts": []
+   }
+  },
+  {
    "id": "2026-11-20-sa-roi-open",
    "date": "2026-11-20",
    "type": "state",

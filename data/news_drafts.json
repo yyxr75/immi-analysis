@@ -1,6 +1,16 @@
 {
  "items": [
   {
+   "id": "page-wa-snmp-1270ace270d8",
+   "found": "2026-12-03",
+   "kind": "state page changed",
+   "page": "wa-snmp",
+   "url": "https://migration.wa.gov.au/our-services-support/state-nominated-migration-program",
+   "diff": [
+    "News by Category Defence industry stream now available under the State Nominated Migration Program Nov 13, 2026 The Defence industry stream is now available under the Western Australian State… Read the full story about Defence industry stream now available under the State Nominated Migration Program"
+   ]
+  },
+  {
    "id": "proc-unparsed-dff5af4ea1",
    "found": "2026-12-02",
    "kind": "processing banner not recognised",
