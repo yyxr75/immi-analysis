@@ -1,6 +1,39 @@
 {
  "items": [
   {
+   "id": "page-wa-snmp-9912025dfe09",
+   "found": "2026-12-07",
+   "kind": "state page changed",
+   "page": "wa-snmp",
+   "url": "https://migration.wa.gov.au/our-services-support/state-nominated-migration-program",
+   "diff": [
+    "45 15 TOTAL 200 930 1140 150",
+    "(removed) 17 TOTAL 164 830 1018 124 42",
+    "- - -"
+   ]
+  },
+  {
+   "id": "page-nsw-190-6569cd001cac",
+   "found": "2026-12-07",
+   "kind": "state page changed",
+   "page": "nsw-190",
+   "url": "https://www.nsw.gov.au/visas-and-migration/skilled-visas/skilled-nominated-visa-subclass-190",
+   "diff": [
+    "Find support Cost of living Domestic and family violence Emergencies Grants and funding Mental health"
+   ]
+  },
+  {
+   "id": "page-sa-news-e27b4fa421d4",
+   "found": "2026-12-07",
+   "kind": "state page changed",
+   "page": "sa-news",
+   "url": "https://migration.sa.gov.au/news",
+   "diff": [
+    "7th Dec 2026 Invitations issued Invitations issued - December 2026 Read More",
+    "(removed) 3rd Nov 2025 Other news Update on Interim Allocations for the 2025-26 Program Year Read More"
+   ]
+  },
+  {
    "id": "leg-F2026L01690",
    "found": "2026-12-04",
    "kind": "new instrument",
