@@ -167,7 +167,7 @@ th:first-child,td:first-child { text-align:left; }
 .rseg button[aria-pressed="true"] { background:var(--ink); color:var(--surface); font-weight:600; }
 .rseg small { font-size:11px; font-weight:400; opacity:.75; }
 @media (max-width:480px) { .rseg small { display:none; } }
-.rseg .pill { font-style:normal; font-size:10px; font-weight:700; letter-spacing:.04em; background:var(--s2);
+.mesub-seg .pill, .rseg .pill { font-style:normal; font-size:10px; font-weight:700; letter-spacing:.04em; background:var(--s2);
               color:#fff; border-radius:4px; padding:1px 5px; }
 .calc .cap { font-size:12.5px; color:var(--ink2); margin:0 0 2px; }
 .calc .hint { font-size:12px; color:var(--muted); margin:0 0 12px; }
@@ -829,6 +829,7 @@ svg.wt-ch text { fill:var(--muted); font-size:10.5px; }
         <button type="button" data-go="points">1. 我的分数</button>
         <button type="button" data-go="plan">2. 我的方案</button>
         <button type="button" data-go="watch">自选职业</button>
+        <button type="button" data-go="ask">AI 咨询 <i class="pill">NEW</i></button>
       </div>
       <span class="mesub-acct"></span>
     </div>
@@ -883,6 +884,7 @@ svg.wt-ch text { fill:var(--muted); font-size:10.5px; }
         <button type="button" data-go="points">1. 我的分数</button>
         <button type="button" data-go="plan">2. 我的方案</button>
         <button type="button" data-go="watch">自选职业</button>
+        <button type="button" data-go="ask">AI 咨询 <i class="pill">NEW</i></button>
       </div>
       <span class="mesub-acct"></span>
     </div>
@@ -938,6 +940,28 @@ svg.wt-ch text { fill:var(--muted); font-size:10.5px; }
     到 <button type="button" class="linkbtn" id="toData">「职业数据查询」</button>选一个职业——分数会自动带过去。</p>
   </div>
 
+  <div id="view-ask" hidden>
+    <div class="mesub">
+      <div class="mesub-seg" role="group" aria-label="我的">
+        <button type="button" data-go="points">1. 我的分数</button>
+        <button type="button" data-go="plan">2. 我的方案</button>
+        <button type="button" data-go="watch">自选职业</button>
+        <button type="button" data-go="ask">AI 咨询 <i class="pill">NEW</i></button>
+      </div>
+      <span class="mesub-acct"></span>
+    </div>
+    <div class="ask-grid">
+      <div class="ask-side" id="askSide"></div>
+      <div class="ask-main">
+        <h2>AI 咨询</h2>
+        <p class="cap">问分数、职业行情、政策条款。数字只取自本站数据，政策只读官方网站，每条回答都附出处。</p>
+        <div class="ask-log" id="askLog"></div>
+        <div id="askInputBox"></div>
+        <p class="ask-disc">AI 只解释规则和数据，不判断个人案子能不能批，也不构成移民建议。具体个案请咨询注册移民代理（MARA）。对话只存在你这台设备上。</p>
+      </div>
+    </div>
+  </div>
+
   <!-- the AI match page is no longer reachable; its markup stays because ai_view.js (sign-in, proxy settings) reads it -->
   <div id="view-ai" hidden>
     <div class="mesub">
@@ -945,6 +969,7 @@ svg.wt-ch text { fill:var(--muted); font-size:10.5px; }
         <button type="button" data-go="points">1. 我的分数</button>
         <button type="button" data-go="plan">2. 我的方案</button>
         <button type="button" data-go="watch">自选职业</button>
+        <button type="button" data-go="ask">AI 咨询 <i class="pill">NEW</i></button>
       </div>
       <span class="mesub-acct"></span>
     </div>
@@ -1049,6 +1074,7 @@ svg.wt-ch text { fill:var(--muted); font-size:10.5px; }
         <button type="button" data-go="points">1. 我的分数</button>
         <button type="button" data-go="plan">2. 我的方案</button>
         <button type="button" data-go="watch">自选职业</button>
+        <button type="button" data-go="ask">AI 咨询 <i class="pill">NEW</i></button>
       </div>
       <span class="mesub-acct"></span>
     </div>
@@ -1655,11 +1681,11 @@ function chart6() {
 // 自选 lives under 我的 since 2026-11-08: the front page is 行情, and the
 // personal views (score, plan, watchlist) share one tab.
 const VIEWS = [["board", "行情"], ["news", "动态"], ["points", "我的"], ["group", "交流群"]];
-const ME_VIEWS = ["points", "plan", "watch"];
+const ME_VIEWS = ["points", "plan", "watch", "ask"];
 const HOME = VIEWS[0][0];
 // Reachable by link ("完整图表 →"), not shown as a tab: the full per-occupation
 // chart set that the 自选 view summarises.
-const ALL_VIEWS = VIEWS.concat([["plan", "我的方案"], ["watch", "自选职业"], ["data", "完整图表"]]);
+const ALL_VIEWS = VIEWS.concat([["plan", "我的方案"], ["watch", "自选职业"], ["ask", "AI 咨询"], ["data", "完整图表"]]);
 // A WeChat group QR expires; build_site.py stamps the date printed on the image
 // so the page can say so itself instead of silently handing out a dead code.
 const GROUP_QR_EXPIRES = __GROUP_QR_EXPIRES__;
@@ -1692,6 +1718,7 @@ function setView(name) {
     b.setAttribute("aria-pressed", b.dataset.v === name ||
                    (b.dataset.v === "points" && ME_VIEWS.includes(name))));
   if (ME_VIEWS.includes(name)) meRender(name);
+  if (name === "ask" && typeof askOpen === "function") askOpen();
   if (name === "news") nwRender();
   if (typeof tally === "function") tally("v-" + name);
   // the visa filter scopes the data and points views; it means nothing on the AI page
@@ -2637,6 +2664,7 @@ document.addEventListener("click", e => {
 });
 </script>
 <!--WATCHJS-->
+<!--ASKJS-->
 <!--PLANJS-->
 <!--NEWSJS-->
 <!--HEATJS-->

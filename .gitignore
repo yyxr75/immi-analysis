@@ -25,3 +25,7 @@ data/hSKLS02_SkillSelect_EOI_Data.js
 # Raw personal-WeChat screenshot shows name and city; only the cropped QR
 # (site/asset/wechat-group.png) is published.
 asset/WeChatPersonal.jpg
+
+# worker: local deps and local-only secrets (wrangler dev reads .dev.vars)
+node_modules/
+worker/.dev.vars

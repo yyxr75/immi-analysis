@@ -382,6 +382,9 @@ def write_html(index):
                       open(os.path.join(HERE, "round_view.js")).read() + "</script>")
     tpl = tpl.replace("<!--WATCHJS-->", "<script>\n" +
                       open(os.path.join(HERE, "watch_view.js")).read() + "</script>")
+    # 我的 → AI 咨询 (scripts/ask_view.js), talks to the Worker's /ask
+    tpl = tpl.replace("<!--ASKJS-->", "<script>\n" +
+                      open(os.path.join(HERE, "ask_view.js"), encoding="utf-8").read() + "</script>")
     # 我的 → 方案 (scripts/plan_view.js)
     tpl = tpl.replace("<!--PLANJS-->", "<script>\n" +
                       open(os.path.join(HERE, "plan_view.js")).read() + "</script>")

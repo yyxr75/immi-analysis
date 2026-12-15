@@ -17,8 +17,11 @@
  *   POST /auth/me       (Bearer)         -> who am I, what plan, quota left
  *   POST /              (Bearer) {text}  -> the occupation match
  *   POST /plan          (Bearer) {facts} -> plain-words read-out of a computed plan
+ *   POST /ask           (Bearer) {question, history, profile} -> AI 咨询 (see ask.js)
+ *   POST /ask/feedback  (Bearer) {vote, note, question, answer}
  */
 import { SYSTEM, SCHEMA } from "./spec.generated.js";
+import { ASK_GLOBAL_PER_DAY, ASK_PER_DAY, answer, cleanAsk } from "./ask.js";
 import {
   CODE_TTL, CODE_TRIES, PLANS, account, bearer, emailKey, issueToken,
   looksLikeEmail, newCode, normEmail, planLimit, readToken, sendCode,
@@ -72,7 +75,7 @@ const CV_TTL = 180 * 86400;
 const SOURCES = ["xhs", "wechat", "zhihu", "reddit", "other",
                  "login-view", "login-skip", "login-ok",    // the sign-in page's funnel
                  "visit", "new", "ret",                      // daily visitors, first-timers, returning
-                 "v-board", "v-news", "v-points", "v-plan", "v-watch", "v-group", "v-data"];  // views opened
+                 "v-board", "v-news", "v-points", "v-plan", "v-watch", "v-ask", "v-group", "v-data"];  // views opened
 
 const CODES_PER_EMAIL_HOUR = 3;
 const CODES_PER_IP_HOUR = 8;
@@ -463,6 +466,48 @@ export default {
       const prefs = { list, me, visa, at: new Date().toISOString() };
       await env.RATE.put(key, JSON.stringify(prefs));
       return json({ ok: true, prefs }, 200, H);
+    }
+
+    /* ---------------- AI 咨询 ----------------
+       Signed-in only: every question costs money, so it is metered per
+       account (ASK_PER_DAY) under a site-wide backstop. {ping:true} reports
+       sign-in and quota without spending anything. DEV_AUTH_BYPASS exists for
+       `wrangler dev` and is only ever set in worker/.dev.vars. */
+    if (path === "/ask" || path === "/ask/feedback") {
+      let p = await readToken(env, bearer(req));
+      if (!p && env.DEV_AUTH_BYPASS === "1") p = { sub: "dev", eml: "dev@localhost" };
+      const used = p ? await read(env, `qa:${day}:${p.sub}`) : 0;
+      if (body.ping === true)
+        return json({ ok: true, signedIn: !!p, email: p ? p.eml : null,
+                      quota: { used, perDay: ASK_PER_DAY } }, 200, H);
+      if (!p) return json({ error: "请先用邮箱登录再使用 AI 咨询。", needAuth: true }, 401, H);
+
+      if (path === "/ask/feedback") {
+        const vote = ["up", "down", "fix"].includes(body.vote) ? body.vote : null;
+        if (!vote) return json({ error: "vote required" }, 400, H);
+        const at = new Date().toISOString();
+        await env.RATE.put(`fb:${at}:${crypto.randomUUID().slice(0, 8)}`, JSON.stringify({
+          at, vote, note: String(body.note || "").slice(0, 1000),
+          question: String(body.question || "").slice(0, 1000),
+          answer: String(body.answer || "").slice(0, 3000) }),
+          { expirationTtl: 180 * 86400, metadata: { at, vote } });
+        return json({ ok: true }, 200, H);
+      }
+
+      const q = cleanAsk(body);
+      if (!q.question) return json({ error: "question required" }, 400, H);
+      if (await bump(env, `ga:${day}`, 172800) > ASK_GLOBAL_PER_DAY)
+        return json({ error: "今天全站的 AI 额度已用完，请明天再来。" }, 429, H);
+      const n = await bump(env, `qa:${day}:${p.sub}`, 172800);
+      if (n > ASK_PER_DAY)
+        return json({ error: `每天 ${ASK_PER_DAY} 次的额度已经用完了，明天再来。`,
+                      quota: { used: n, perDay: ASK_PER_DAY } }, 429, H);
+      try {
+        const out = await answer(env, q);
+        return json({ ...out, quota: { used: n, perDay: ASK_PER_DAY } }, 200, H);
+      } catch (e) {
+        return json({ error: "AI 服务出错了：" + String(e.message || e).slice(0, 200) }, 502, H);
+      }
     }
 
     /* ---------------- who am I ---------------- */
