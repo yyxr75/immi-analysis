@@ -2307,7 +2307,8 @@ function renderCalcNew() {
     const rr = document.createElement("div"); rr.className = "r";
     if (!v.state) {
       val.textContent = b.base + " 分";
-      rr.textContent = "不含偏远地区学习和州分组";
+      rr.textContent = b.regional ? `偏远地区学习的 ${b.regional} 分新表只给 190/491，189 不加`
+                                  : "不含偏远地区学习和州分组";
     } else if (b.group) {
       val.textContent = (b.base + b.state) + " 分";
       rr.textContent = `基础 ${b.base}` + (b.regional ? ` + 偏远学习 ${b.regional}` : "") +
@@ -2329,7 +2330,10 @@ function renderCalcNew() {
       return [r.label + (r.only ? "（仅 190/491）" : ""), r.text,
               r.item === "—" ? "—" : `${r.item}（Part ${r.part}）`,
               range ? `${RULES_NEW.groupMin}–${RULES_NEW.groupMax}` : (r.pts > 0 ? "+" : "") + r.pts];
-    }).concat([["合计（189）", "", "", b.base]]));
+    }).concat([["合计（189）", "不含仅 190/491 的项", "", b.base],
+               ["合计（190 / 491）", b.group ? "含偏远学习和州分组" : "州分组未公布，按 5–25 算", "",
+                b.group ? b.base + b.state
+                        : `${b.base + b.regional + RULES_NEW.groupMin}–${b.base + b.regional + RULES_NEW.groupMax}`]]));
 
   // ---- the same person under the current table, from what they entered there
   const cmp = document.getElementById("calcCmp");
