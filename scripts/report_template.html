@@ -156,6 +156,27 @@ th:first-child,td:first-child { text-align:left; }
 .calc .note2 { font-size:11.5px; color:var(--muted); margin:14px 0 0; line-height:1.65; }
 #brk td:last-child, #mrg td:last-child { font-variant-numeric:tabular-nums; }
 #mrg table td.up { font-weight:700; color:var(--ink); }
+/* old / new points-test switch */
+.rseg { display:inline-flex; flex-wrap:wrap; gap:2px; background:var(--plane); border:1px solid var(--hair);
+        border-radius:9px; padding:3px; margin:10px 0 8px; }
+.rseg button { font:inherit; font-size:13px; border:0; background:transparent; color:var(--ink2);
+               padding:7px 12px; border-radius:6px; cursor:pointer; min-height:36px;
+               display:inline-flex; align-items:center; gap:6px; }
+.rseg button:hover { background:var(--grid); }
+.rseg button:focus-visible { outline:2px solid var(--s1); outline-offset:1px; }
+.rseg button[aria-pressed="true"] { background:var(--ink); color:var(--surface); font-weight:600; }
+.rseg small { font-size:11px; font-weight:400; opacity:.75; }
+@media (max-width:480px) { .rseg small { display:none; } }
+.rseg .pill { font-style:normal; font-size:10px; font-weight:700; letter-spacing:.04em; background:var(--s2);
+              color:#fff; border-radius:4px; padding:1px 5px; }
+.calc .cap { font-size:12.5px; color:var(--ink2); margin:0 0 2px; }
+.calc .hint { font-size:12px; color:var(--muted); margin:0 0 12px; }
+.calc .warn { font-size:12px; color:var(--ink2); margin:0 0 4px; padding:7px 10px;
+              border-left:3px solid var(--s4); background:var(--grid); border-radius:0 6px 6px 0; }
+.calc .cmp { font-size:12.5px; color:var(--ink2); margin:12px 0 0; padding:8px 11px;
+             background:var(--acc-soft); border-radius:8px; }
+.calc .cmp b { color:var(--ink); }
+.cscore .v small { font-size:15px; color:var(--muted); font-weight:500; }
 
 .tabs { position:sticky; top:0; z-index:6; background:var(--plane);
         border-bottom:1px solid var(--hair); margin:16px 0 18px;
@@ -889,15 +910,23 @@ svg.wt-ch text { fill:var(--muted); font-size:10.5px; }
 
   <div class="calc" id="calc">
     <h2>算一下你的分数</h2>
-    <p class="cap">按 <b>Migration Regulations 1994 Schedule 6D</b> 逐条计算，纯本地运算，不上传任何信息。</p>
+    <div class="rseg" id="rseg" role="group" aria-label="打分规则">
+      <button type="button" data-r="old">现行规则 <small>2027-06-30 前递交</small></button>
+      <button type="button" data-r="new">新规则 <small>2027-07-01 起递交</small> <i class="pill">NEW</i></button>
+    </div>
+    <p class="cap" id="capOld">按 <b>Migration Regulations 1994 Schedule 6D</b> 逐条计算，纯本地运算，不上传任何信息。</p>
+    <p class="cap" id="capNew" hidden>按 <b>Points Test Reform Regulations 2026（F2026L01742）</b>新的 Schedule 6D 逐条计算，纯本地运算，不上传任何信息。</p>
     <p class="hint" id="rulesver"></p>
+    <p class="warn" id="ruleWarn" hidden>新规则下还没有任何一轮邀请：本站的获邀率、往期分数线、热力图和「我的方案」都还是按现行规则的分数算的，不能拿新分数直接去比。</p>
     <div class="cgrid" id="cform"></div>
+    <div class="cgrid" id="cform2" hidden></div>
     <div class="cbtnrow">
       <button class="tblbtn nt" type="button" id="creset">清空重填</button>
       <button class="tblbtn" type="button" data-t="brk" data-label="分项明细">分项明细</button>
     </div>
     <div class="tblwrap" id="brk"></div>
     <div class="cscores" id="cscores"></div>
+    <p class="cmp" id="calcCmp" hidden></p>
     <h3 class="sub2" id="mrghead" hidden>再加分的话，获邀率会怎么变</h3>
     <p class="hint" id="mrgnote" hidden></p>
     <div class="tblwrap on" id="mrg"></div>
@@ -1872,6 +1901,8 @@ function rateAt(visa, score) {
 }
 
 function renderCalc() {
+  rsApply();
+  if (RULESET === "new") return renderCalcNew();
   birthToCalc(); ageCite();
   const base = calcBreakdown();
   document.getElementById("rulesver").textContent =
@@ -2023,6 +2054,14 @@ function buildCalcForm() {
   });
   document.getElementById("creset").addEventListener("click", () => {
     birthSet(""); document.getElementById("c_by").value = ""; document.getElementById("c_bm").value = "";
+    if (RULESET === "new") {           // clear only the table on screen; birth month is shared
+      RULES_NEW.fields.forEach(f => {
+        CALC2[f.key] = 0;
+        const sel = document.getElementById("c2_" + f.key);
+        if (sel) sel.value = 0;
+      });
+      return renderCalc();
+    }
     RULES.fields.forEach(f => {
       CALC[f.key] = 0;
       const sel = document.getElementById("c_" + f.key);
@@ -2030,6 +2069,278 @@ function buildCalcForm() {
     });
     renderCalc();
   });
+  buildCalcFormNew();
+  document.querySelectorAll("#rseg button").forEach(b => b.addEventListener("click", () => {
+    RULESET = b.dataset.r;
+    try { localStorage.setItem(RS_KEY, RULESET); } catch (e) {}
+    renderCalc();
+  }));
+}
+
+/* ---------- 2027 points test (F2026L01742) ----------
+   Migration Amendment (Points Test Reform) Regulations 2026, Schedule 1 Part 2
+   item 30 replaces Schedule 6D outright. Per Part 3 (Schedule 13 item 17401(3))
+   the new table applies to visa applications made on or after 2027-07-01.
+   Transcribed item by item from the registered text; like RULES above it is a
+   pure function of the selections. Reg 2.26AC still gives only the highest
+   item within each Part, so each Part is one select.
+   Everything rate-based on the site (invite rates, cut-offs, heat map, plan,
+   watch list) stays on the current rules: there is no invitation round under
+   the new table to compare against yet. */
+const RULES_NEW = {
+  version: "新 Schedule 6D，2027-07-01 起递交的申请适用",
+  source: "Migration Amendment (Points Test Reform) Regulations 2026 (F2026L01742), legislation.gov.au",
+  start: "2027-07-01",
+  fields: [
+    { key: "age", label: "年龄（收到邀请时）", part: "6D.1", options: [
+      { v: 0,  t: "18 岁以下 / 44 岁及以上", item: "—" },
+      { v: 35, t: "18–20 岁", item: "6D11" },
+      { v: 40, t: "21–29 岁", item: "6D12" },
+      { v: 32, t: "30–33 岁", item: "6D13" },
+      { v: 24, t: "34–36 岁", item: "6D14" },
+      { v: 16, t: "37–39 岁", item: "6D15" },
+      { v: 8,  t: "40–41 岁", item: "6D16" },
+      { v: 4,  t: "42–43 岁", item: "6D17" }]},
+    { key: "english", label: "英语能力", part: "6D.2", options: [
+      { v: 0,  t: "Competent（雅思 6 / PTE 50）", item: "—" },
+      { v: 20, t: "Proficient（雅思 7 / PTE 65）", item: "6D22" },
+      { v: 40, t: "Superior（雅思 8 / PTE 79）", item: "6D21" }]},
+    { key: "work", label: "工作经验（近 10 年累计满 24 个月）", part: "6D.3",
+      cite: "提名职业或相关职业，澳洲和海外合并算", options: [
+      { v: 0,  t: "不足 24 个月 / Skill Level 3–5", item: "—" },
+      { v: 20, t: "Skill Level 1 职业", item: "6D31" },
+      { v: 10, t: "Skill Level 2 职业", item: "6D32" }]},
+    { key: "edu", label: "学历 / 优先技能（取最高一项）", part: "6D.4",
+      cite: "优先技能的职业和条件要等部长另发文件", options: [
+      { v: 0,  t: "无以下任何一项", item: "—" },
+      { v: 50, t: "满足优先技能要求", item: "6D41" },
+      { v: 50, t: "博士", item: "6D42" },
+      { v: 20, t: "学士及以上", item: "6D43" },
+      { v: 10, t: "澳洲文凭 Diploma", item: "6D44" },
+      { v: 10, t: "澳洲技工资格 Trade", item: "6D45" },
+      { v: 10, t: "评估机构认可的资格", item: "6D46" }]},
+    { key: "auStudy", label: "澳洲学习要求", part: "6D.5", options: [
+      { v: 0, t: "不满足", item: "—" },
+      { v: 5, t: "满足 Australian study requirement", item: "6D51" }]},
+    { key: "lang", label: "社区语言（NAATI CCL 等）", part: "6D.6", options: [
+      { v: 0, t: "无", item: "—" },
+      { v: 5, t: "有认证", item: "6D61" }]},
+    { key: "regional", label: "偏远地区学习", part: "6D.7", only: "state",
+      cite: "只算 190 / 491", options: [
+      { v: 0, t: "无", item: "—" },
+      { v: 5, t: "校区与居住均在指定偏远地区", item: "6D71" }]},
+    { key: "partner", label: "单身 / 配偶情况", part: "6D.8",
+      cite: "配偶加分要求：同签证副申、非 PR/公民、45 岁以下", options: [
+      { v: 0,  t: "配偶不满足以下任何一项", item: "—" },
+      { v: 20, t: "单身，或配偶是澳洲 PR / 公民", item: "6D81" },
+      { v: 20, t: "配偶：博士 + Superior 英语", item: "6D83" },
+      { v: 15, t: "配偶：博士 + Proficient 英语", item: "6D84" },
+      { v: 15, t: "配偶：学士及以上 + Superior 英语", item: "6D86" },
+      { v: 10, t: "配偶：博士（英语不够 Proficient）", item: "6D82" },
+      { v: 10, t: "配偶：学士及以上 + Proficient 英语", item: "6D87" },
+      { v: 10, t: "配偶：仅 Superior 英语", item: "6D88" },
+      { v: 5,  t: "配偶：学士及以上（英语不够 Proficient）", item: "6D85" },
+      { v: 5,  t: "配偶：仅 Proficient 英语", item: "6D89" }]},
+    { key: "group", label: "州/领地分组（190 / 491）", part: "6D.9 / 6D.10", only: "state",
+      cite: "哪个州在哪一组还没公布", options: [
+      { v: 0,  t: "还没公布 · 显示 5–25 的范围", item: "—" },
+      { v: 5,  t: "组 1", item: "6D91 / 6D101" },
+      { v: 10, t: "组 2", item: "6D92 / 6D102" },
+      { v: 15, t: "组 3", item: "6D93 / 6D103" },
+      { v: 20, t: "组 4", item: "6D94 / 6D104" },
+      { v: 25, t: "组 5", item: "6D95 / 6D105" }]},
+  ],
+  groupMin: 5, groupMax: 25,
+  visas: [ { key: "189", label: "189 独立技术" },
+           { key: "190", label: "190 州担保", state: true },
+           { key: "491", label: "491 偏远地区", state: true } ],
+};
+const CALC2_KEY = "immi.points.v2";
+const RS_KEY = "immi.points.rules";
+let CALC2 = {};
+let RULESET = (() => {
+  try { const s = localStorage.getItem(RS_KEY); if (s === "old" || s === "new") return s; } catch (e) {}
+  return new Date().toISOString().slice(0, 10) >= RULES_NEW.start ? "new" : "old";
+})();
+
+// age on a given day; the new table can only apply from its start date, so
+// before then the age that matters is the age on 2027-07-01 at the earliest
+function ageOn(b, day) {
+  if (!b) return null;
+  const [y, m] = b.split("-").map(Number);
+  return Math.floor((day.getFullYear() * 12 + day.getMonth() - (y * 12 + m - 1)) / 12);
+}
+const newAgeDay = () => {
+  const s = new Date(RULES_NEW.start + "T00:00:00"), t = new Date();
+  return t > s ? t : s;
+};
+const ageBandNew = a => a < 18 || a >= 44 ? 0 : a <= 20 ? 1 : a <= 29 ? 2 : a <= 33 ? 3
+                      : a <= 36 ? 4 : a <= 39 ? 5 : a <= 41 ? 6 : 7;
+
+/* base = everything that counts for 189; 190/491 add regional study + group */
+function calcBreakdownNew(c) {
+  c = c || CALC2;
+  const rows = []; let base = 0, state = 0;
+  for (const f of RULES_NEW.fields) {
+    const opt = f.options[c[f.key] | 0] || f.options[0];
+    rows.push({ key: f.key, label: f.label, text: opt.t, pts: opt.v, item: opt.item, part: f.part, only: f.only });
+    if (f.only === "state") state += opt.v; else base += opt.v;
+  }
+  return { rows, base, state, regional: RULES_NEW.fields[6].options[c.regional | 0].v, group: c.group | 0 };
+}
+
+/* first visit to the new table: carry over the answers that mean the same thing */
+function seedCalc2FromOld() {
+  const o = CALC || {};
+  const eduMap = [0, 2, 3, 4, 6];           // old 6D.7 index -> new 6D.4 index
+  return { english: o.english | 0, edu: eduMap[o.edu | 0] | 0, auStudy: o.auStudy | 0,
+           lang: o.lang | 0, regional: o.regional | 0, partner: (o.partner | 0) === 1 ? 1 : 0 };
+}
+
+function buildCalcFormNew() {
+  const el = document.getElementById("cform2");
+  if (!el || el.childElementCount) return;
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(CALC2_KEY)); } catch (e) {}
+  CALC2 = saved || seedCalc2FromOld();
+  RULES_NEW.fields.forEach(f => {
+    if (CALC2[f.key] == null) CALC2[f.key] = 0;
+    const wrap = document.createElement("div"); wrap.className = "cfield";
+    if (f.key === "age") {
+      const lab = document.createElement("label"); lab.textContent = "出生年月（和现行规则共用）";
+      const row = document.createElement("div"); row.className = "cbirth";
+      const hint = document.createElement("div"); hint.className = "cite"; hint.id = "c2_age_cite";
+      // the two birth dropdowns live in the old form; mirror them here
+      ["c_by", "c_bm"].forEach(id => {
+        const src = document.getElementById(id), sel = src.cloneNode(true);
+        sel.id = id + "2"; sel.value = src.value;
+        sel.addEventListener("change", () => { src.value = sel.value; src.dispatchEvent(new Event("change")); });
+        row.appendChild(sel);
+      });
+      lab.setAttribute("for", "c_by2");
+      wrap.append(lab, row, hint); el.appendChild(wrap); return;
+    }
+    const lab = document.createElement("label");
+    lab.setAttribute("for", "c2_" + f.key); lab.textContent = f.label;
+    const sel = document.createElement("select"); sel.id = "c2_" + f.key;
+    f.options.forEach((o, i) => {
+      const opt = document.createElement("option");
+      opt.value = i;
+      opt.textContent = f.key === "group" && i === 0 ? o.t : `${o.t}　${o.v > 0 ? "+" + o.v : "0"} 分`;
+      if (i === (CALC2[f.key] | 0)) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    sel.addEventListener("change", () => { CALC2[f.key] = +sel.value; renderCalc(); });
+    const cite = document.createElement("div"); cite.className = "cite";
+    cite.textContent = (f.cite ? f.cite + " · " : "") + "新 Schedule 6D Part " + f.part;
+    wrap.append(lab, sel, cite); el.appendChild(wrap);
+  });
+}
+
+/* show the controls of whichever table is selected */
+function rsApply() {
+  const isNew = RULESET === "new";
+  document.querySelectorAll("#rseg button").forEach(b =>
+    b.setAttribute("aria-pressed", String(b.dataset.r === RULESET)));
+  const show = (id, on) => { const e = document.getElementById(id); if (e) e.hidden = !on; };
+  show("cform", !isNew); show("capOld", !isNew);
+  show("cform2", isNew); show("capNew", isNew); show("ruleWarn", isNew); show("calcCmp", isNew);
+  const head = document.getElementById("mrghead");
+  if (head) head.textContent = isNew ? "还能从哪里加分（新规则）" : "再加分的话，获邀率会怎么变";
+}
+
+function renderCalcNew() {
+  birthToCalc();     // keep the current-rules answers in step for the comparison line
+  // age follows the shared birth month, at the first day the new table can apply
+  const a = ageOn(birthGet(), newAgeDay()), ageF = RULES_NEW.fields[0];
+  if (a != null) CALC2.age = ageBandNew(a);
+  ["c_by", "c_bm"].forEach(id => {
+    const s = document.getElementById(id), m = document.getElementById(id + "2");
+    if (s && m) m.value = s.value;
+  });
+  const ac = document.getElementById("c2_age_cite");
+  if (ac) {
+    const o = ageF.options[CALC2.age | 0];
+    const when = newAgeDay() > new Date() ? "2027-07-01 时" : "现在";
+    ac.textContent = a != null ? `${when} ${a} 岁 → ${o.t}，${o.v} 分 · 新 Schedule 6D Part 6D.1`
+      : "选好年和月，自动算年龄分 · 新 Schedule 6D Part 6D.1";
+  }
+
+  const b = calcBreakdownNew();
+  document.getElementById("rulesver").textContent =
+    `规则依据：${RULES_NEW.source} · ${RULES_NEW.version}。每项后标注了新 Schedule 6D 的条目号，可逐条核对。`;
+
+  // ---- score cards: 189 = base; 190/491 = base + regional study + group points
+  const el = document.getElementById("cscores"); el.textContent = "";
+  RULES_NEW.visas.forEach(v => {
+    const d = document.createElement("div"); d.className = "cscore";
+    const n = document.createElement("div"); n.className = "n"; n.textContent = v.label;
+    const val = document.createElement("div"); val.className = "v";
+    const rr = document.createElement("div"); rr.className = "r";
+    if (!v.state) {
+      val.textContent = b.base + " 分";
+      rr.textContent = "不含偏远地区学习和州分组";
+    } else if (b.group) {
+      val.textContent = (b.base + b.state) + " 分";
+      rr.textContent = `基础 ${b.base}` + (b.regional ? ` + 偏远学习 ${b.regional}` : "") +
+        ` + 州分组 ${RULES_NEW.fields[8].options[b.group].v}`;
+    } else {
+      const lo = b.base + b.regional + RULES_NEW.groupMin, hi = b.base + b.regional + RULES_NEW.groupMax;
+      val.textContent = lo + " ";
+      const s = document.createElement("small"); s.textContent = `– ${hi} 分`; val.appendChild(s);
+      rr.textContent = `基础 ${b.base}` + (b.regional ? ` + 偏远学习 ${b.regional}` : "") +
+        ` + 州分组 ${RULES_NEW.groupMin}–${RULES_NEW.groupMax}（分组未公布）`;
+    }
+    d.append(n, val, rr); el.appendChild(d);
+  });
+
+  // ---- itemised breakdown
+  table("brk", ["项目", "选择", "条目", "分数"],
+    b.rows.map(r => {
+      const range = r.key === "group" && !b.group;
+      return [r.label + (r.only ? "（仅 190/491）" : ""), r.text,
+              r.item === "—" ? "—" : `${r.item}（Part ${r.part}）`,
+              range ? `${RULES_NEW.groupMin}–${RULES_NEW.groupMax}` : (r.pts > 0 ? "+" : "") + r.pts];
+    }).concat([["合计（189）", "", "", b.base]]));
+
+  // ---- the same person under the current table, from what they entered there
+  const cmp = document.getElementById("calcCmp");
+  const oldBase = calcBreakdown().total;
+  cmp.textContent = "";
+  if (oldBase) {
+    cmp.append("你在「现行规则」里填的情况：189 = ");
+    const s = document.createElement("b"); s.textContent = oldBase + " 分"; cmp.appendChild(s);
+    cmp.append("。新旧两张表满分和计分项都不一样，分数不能直接比高低。");
+  } else {
+    cmp.textContent = "切到「现行规则」填一遍，这里会显示同一个人在两张表下的分数。";
+  }
+
+  // ---- remaining upgrades under the new table
+  const ups = [];
+  for (const f of RULES_NEW.fields) {
+    if (f.key === "age" || f.key === "group") continue;
+    const now = f.options[CALC2[f.key] | 0].v;
+    const best = Math.max(...f.options.map(o => o.v));
+    if (best <= now) continue;
+    ups.push({ label: f.label + (f.only ? "（仅 190/491）" : ""),
+               to: f.options.find(o => o.v === best).t, gain: best - now, part: f.part });
+  }
+  ups.sort((x, y) => y.gain - x.gain);
+  const head = document.getElementById("mrghead"), note = document.getElementById("mrgnote");
+  const wrap = document.getElementById("mrg");
+  const started = b.base > 0;
+  head.hidden = note.hidden = wrap.hidden = !started || !ups.length;
+  if (started && ups.length) {
+    note.textContent = `当前 189 分数 ${b.base} 分。同一 Part 只按最高一项算，所以学历和优先技能不能叠加。`;
+    table("mrg", ["加分项", "达成后", "加分", "条目"],
+      ups.map(u => [u.label, u.to, "+" + u.gain, "Part " + u.part]));
+  } else wrap.textContent = "";
+
+  document.getElementById("calcnote").textContent =
+    "新表取消了：职业年 PY、STEM 研究型学历（specialist education）、海外/澳洲工作经验分档、189 的偏远地区学习、" +
+    "491 固定的 15 分。州分组和优先技能清单要等部长另发文件。本页只做算术，不预测申请结果，也不构成移民建议。";
+  try { localStorage.setItem(CALC2_KEY, JSON.stringify(CALC2)); } catch (e) {}
+  if (typeof renderScoreBanner === "function") renderScoreBanner();
 }
 
 /* ---------- findings + cross-visa comparison ---------- */
