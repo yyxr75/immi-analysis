@@ -19,9 +19,12 @@
  *   POST /plan          (Bearer) {facts} -> plain-words read-out of a computed plan
  *   POST /ask           (Bearer) {question, history, profile} -> AI 咨询 (see ask.js)
  *   POST /ask/feedback  (Bearer) {vote, note, question, answer}
+ *   POST /me/track      (Bearer) {uses, snap} -> per-account feature counts + profile (users.js)
+ *   POST /admin/export  (ADMIN_TOKEN) {kind, cursor} -> users / usage / snaps / asks
  */
 import { SYSTEM, SCHEMA } from "./spec.generated.js";
 import { ASK_GLOBAL_PER_DAY, ASK_PER_DAY, answer, cleanAsk } from "./ask.js";
+import { addUse, exportPage, logAsk, seen, snapshot } from "./users.js";
 import {
   CODE_TTL, CODE_TRIES, PLANS, account, bearer, emailKey, issueToken,
   looksLikeEmail, newCode, normEmail, planLimit, readToken, sendCode,
@@ -111,7 +114,9 @@ async function bump(env, key, ttl) {
 const read = async (env, key) => parseInt((await env.RATE.get(key)) || "0", 10);
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
+    // bookkeeping that must not delay or fail the reply
+    const later = pr => { const q = pr.catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(q); return q; };
     const origin = req.headers.get("Origin") || "";
     const allowlist = (env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
     const allowed = allowlist.length === 0 || allowlist.includes(origin);
@@ -292,6 +297,7 @@ export default {
       }
 
       await env.RATE.delete(`code:${ek}`);          // single use
+      later(seen(env, { sub: ek, eml: email }, { login: true }));
       const acct = await account(env, ek);
       if (!acct.since) {
         await env.RATE.put("acct:" + ek,
@@ -447,6 +453,7 @@ export default {
     if (path === "/me/prefs") {
       const p = await readToken(env, bearer(req));
       if (!p) return json({ error: "请先登录。", needAuth: true }, 401, H);
+      later(seen(env, p));
       const key = "prefs:" + p.sub;
       if (!body.prefs) {
         const raw = await env.RATE.get(key);
@@ -496,18 +503,41 @@ export default {
 
       const q = cleanAsk(body);
       if (!q.question) return json({ error: "question required" }, 400, H);
+      later(seen(env, p));
+      later(snapshot(env, p.sub, q.profile));
       if (await bump(env, `ga:${day}`, 172800) > ASK_GLOBAL_PER_DAY)
         return json({ error: "今天全站的 AI 额度已用完，请明天再来。" }, 429, H);
       const n = await bump(env, `qa:${day}:${p.sub}`, 172800);
       if (n > ASK_PER_DAY)
         return json({ error: `每天 ${ASK_PER_DAY} 次的额度已经用完了，明天再来。`,
                       quota: { used: n, perDay: ASK_PER_DAY } }, 429, H);
+      const t0 = Date.now();
       try {
         const out = await answer(env, q);
+        later(logAsk(env, p, q, out, Date.now() - t0));
         return json({ ...out, quota: { used: n, perDay: ASK_PER_DAY } }, 200, H);
       } catch (e) {
-        return json({ error: "AI 服务出错了：" + String(e.message || e).slice(0, 200) }, 502, H);
+        const msg = String(e.message || e).slice(0, 200);
+        later(logAsk(env, p, q, null, Date.now() - t0, msg));
+        return json({ error: "AI 服务出错了：" + msg }, 502, H);
       }
+    }
+
+    /* ---------------- signed-in usage + profile, batched by the page ---------------- */
+    if (path === "/me/track") {
+      const p = await readToken(env, bearer(req));
+      if (!p) return json({ ok: false }, 200, H);
+      await Promise.all([seen(env, p), addUse(env, p.sub, body.uses),
+                         snapshot(env, p.sub, body.snap)].map(x => x.catch(() => {})));
+      return json({ ok: true }, 200, H);
+    }
+
+    /* ---------------- operator: signed-in users, a page at a time ---------------- */
+    if (path === "/admin/export") {
+      if (!env.ADMIN_TOKEN || bearer(req) !== env.ADMIN_TOKEN)
+        return json({ error: "nope" }, 403, H);
+      const r = await exportPage(env, body);
+      return json(r, r.error ? 400 : 200, H);
     }
 
     /* ---------------- who am I ---------------- */
@@ -520,6 +550,7 @@ export default {
                       quota: REQUIRE_AUTH ? null
                              : { used, perDay: ANON_PER_IP_PER_DAY } }, 200, H);
       }
+      later(seen(env, p));
       const acct = await account(env, p.sub);
       const used = await read(env, `q:${day}:${p.sub}`);
       return json({ ok: true, signedIn: true, requireAuth: REQUIRE_AUTH,

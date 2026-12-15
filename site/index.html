@@ -921,7 +921,7 @@ svg.wt-ch text { fill:var(--muted); font-size:10.5px; }
   <ol class="howto" id="howto">
     <li>
       <div class="t">先算分</div>
-      <p>按 Schedule 6D 逐项选，本地算，不上传。<b>就在下面</b>，两分钟填完。</p>
+      <p>按 Schedule 6D 逐项选，在浏览器里直接算出来。<b>就在下面</b>，两分钟填完。</p>
     </li>
     <li>
       <div class="t">再找方案</div>
@@ -946,8 +946,8 @@ svg.wt-ch text { fill:var(--muted); font-size:10.5px; }
       <button type="button" data-r="old">现行规则 <small>2027-06-30 前递交</small></button>
       <button type="button" data-r="new">新规则 <small>2027-07-01 起递交</small> <i class="pill">NEW</i></button>
     </div>
-    <p class="cap" id="capOld">按 <b>Migration Regulations 1994 Schedule 6D</b> 逐条计算，纯本地运算，不上传任何信息。</p>
-    <p class="cap" id="capNew" hidden>按 <b>Points Test Reform Regulations 2026（F2026L01742）</b>新的 Schedule 6D 逐条计算，纯本地运算，不上传任何信息。</p>
+    <p class="cap" id="capOld">按 <b>Migration Regulations 1994 Schedule 6D</b> 逐条计算。</p>
+    <p class="cap" id="capNew" hidden>按 <b>Points Test Reform Regulations 2026（F2026L01742）</b>新的 Schedule 6D 逐条计算。</p>
     <p class="hint" id="rulesver"></p>
     <p class="warn" id="ruleWarn" hidden>新规则下还没有任何一轮邀请：本站的获邀率、往期分数线、热力图和「我的方案」都还是按现行规则的分数算的，不能拿新分数直接去比。</p>
     <div class="cgrid" id="cform"></div>
@@ -987,7 +987,7 @@ svg.wt-ch text { fill:var(--muted); font-size:10.5px; }
         <p class="cap">问分数、职业行情、政策条款。数字只取自本站数据，政策只读官方网站，每条回答都附出处。</p>
         <div class="ask-log" id="askLog"></div>
         <div id="askInputBox"></div>
-        <p class="ask-disc">AI 只解释规则和数据，不判断个人案子能不能批，也不构成移民建议。具体个案请咨询注册移民代理（MARA）。对话只存在你这台设备上。</p>
+        <p class="ask-disc">AI 只解释规则和数据，不判断个人案子能不能批，也不构成移民建议。具体个案请咨询注册移民代理（MARA）。</p>
       </div>
     </div>
   </div>
@@ -2835,6 +2835,7 @@ function setView(name) {
   if (name === "ask" && typeof askOpen === "function") askOpen();
   if (name === "news") nwRender();
   if (typeof tally === "function") tally("v-" + name);
+  if (typeof useCount === "function") useCount("v-" + name);
   // the visa filter scopes the data and points views; it means nothing on the AI page
   const f = document.querySelector(".filters");
   if (f) f.style.display = (name === "data" || name === "points") ? "" : "none";
@@ -4443,7 +4444,7 @@ function askRenderSide() {
   const open = el.dataset.open != null ? el.dataset.open === "1" : innerWidth >= 900;
   el.innerHTML = `<details ${open ? "open" : ""}><summary>AI 看到的你的资料<small>已填 ${n} / ${items.length}</small></summary>
     <div class="ask-bar"><i style="width:${Math.round(n / items.length * 100)}%"></i></div>
-    <p class="cap" style="margin:0 0 4px">只发下面这些摘要，不发邮箱。资料越全，回答越准。</p>
+    <p class="cap" style="margin:0 0 4px">资料越全，回答越准。</p>
     <ul class="ask-prof">${items.map(x => `<li><span class="${x.ok ? "y" : "n"}">${x.ok ? "✓" : "!"}</span>
       <span>${askEsc(x.t)}<small>${askEsc(x.d)}</small></span><a href="${x.hash}">${x.ok ? "改" : "去填"}</a></li>`).join("")}</ul>
     <label class="ask-share"><input type="checkbox" id="askShare" ${share ? "checked" : ""}> 把这些资料一起发给 AI</label></details>`;
@@ -5552,7 +5553,7 @@ function rdWire() {
 <script>
 // Usage counts for the operator: a visit, new vs returning, and which views
 // get opened. Tags only -- the Worker counts each tag once per address per
-// day; nothing about the person is sent or kept.
+// day. (Signed-in visitors are also counted per account: see useCount below.)
 const TALLIED = new Set();
 function tally(tag) {
   if (!PUBLIC_PROXY_URL || TALLIED.has(tag)) return;
@@ -5573,6 +5574,32 @@ function tally(tag) {
   // the first view is set before this script loads; later switches tally in setView
   if (typeof curView === "string") tally("v-" + curView);
 })();
+// Signed-in visitors: per-account feature counts plus the latest profile
+// summary (the same one AI 咨询 uses), sent in one request when the page is
+// hidden. The Worker keeps them under the account (worker/users.js).
+const USE = {};
+function useCount(tag) {
+  if (typeof aiAuth !== "function" || !aiAuth()) return;
+  USE[tag] = (USE[tag] || 0) + 1;
+}
+function useFlush() {
+  const a = typeof aiAuth === "function" ? aiAuth() : null;
+  if (!a || !PUBLIC_PROXY_URL) return;
+  const uses = { ...USE };
+  Object.keys(USE).forEach(k => delete USE[k]);
+  let snap = null;
+  try {
+    if (typeof askProfile === "function" && askLS(ASK_SHARE_KEY, true)) snap = askProfile().profile;
+  } catch (e) {}
+  if (!Object.keys(uses).length && !snap) return;
+  fetch(PUBLIC_PROXY_URL + "/me/track", {
+    method: "POST", keepalive: true,
+    headers: { "content-type": "application/json", authorization: "Bearer " + a.token },
+    body: JSON.stringify({ uses, snap }),
+  }).catch(() => {});
+}
+if (typeof curView === "string") useCount("v-" + curView);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") useFlush(); });
 // Web Analytics drops query strings, so a campaign tag like ?src=xhs would be
 // lost there. Report it to the Worker once per page load; it only counts.
 (() => {

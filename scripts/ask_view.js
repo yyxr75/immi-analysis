@@ -214,7 +214,7 @@ function askRenderSide() {
   const open = el.dataset.open != null ? el.dataset.open === "1" : innerWidth >= 900;
   el.innerHTML = `<details ${open ? "open" : ""}><summary>AI 看到的你的资料<small>已填 ${n} / ${items.length}</small></summary>
     <div class="ask-bar"><i style="width:${Math.round(n / items.length * 100)}%"></i></div>
-    <p class="cap" style="margin:0 0 4px">只发下面这些摘要，不发邮箱。资料越全，回答越准。</p>
+    <p class="cap" style="margin:0 0 4px">资料越全，回答越准。</p>
     <ul class="ask-prof">${items.map(x => `<li><span class="${x.ok ? "y" : "n"}">${x.ok ? "✓" : "!"}</span>
       <span>${askEsc(x.t)}<small>${askEsc(x.d)}</small></span><a href="${x.hash}">${x.ok ? "改" : "去填"}</a></li>`).join("")}</ul>
     <label class="ask-share"><input type="checkbox" id="askShare" ${share ? "checked" : ""}> 把这些资料一起发给 AI</label></details>`;

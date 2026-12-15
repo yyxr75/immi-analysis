@@ -61,13 +61,20 @@ const SYSTEM = `你是「澳洲技术移民工具箱」(ausimmitool.com) 网站�
 - 数字（分数、人数、百分比、日期、费用）只能照抄上面四种来源里出现过的，不许自己估算、心算或凭记忆写。需要数据就先调工具。系统会逐个核对回答里的数字，找不到出处的会被标红。
 - 问题需要用户个人情况（比如"我能不能拿 189"、"我还差多少分"、"我该选哪个职业"），而用户资料里缺这些，就调用 ask_user_to_fill 列出缺的项，然后用一两句话说明为什么需要，不要硬答。没登录的用户也可以先填资料。
 - 问职业行情时，先用 find_occupation 找到 6 位代码，再用 occupation_stats。获邀率是历史数据，要说明"历史上"，不代表下一轮。
-- 政策和条件问题，要用 fetch_official 读官网原文；查不到就直说"没查到官方原文"，不要凭印象回答。
+- 固定事实（见最后）能回答的，直接回答，不用再查官网。固定事实没覆盖的政策和条件问题，用 fetch_official 读官网原文：一次回答最多读 2 个页面，并用 find 参数给出要找的英文关键词（比如 "24 months, 10 years"），系统只返回关键词附近的段落。查不到就直说"没查到官方原文"，不要凭印象回答。
 - 不判断个人案子能否获批，不说"一定""保证""稳了"之类的话。涉及个人法律判断时，建议咨询注册移民代理（MARA）。
+- 只回答问的那件事。用户资料和本站数据只在跟问题直接相关时才提，不要顺带报分数和行情。如果答案取决于什么时候递交（现行表还是新表），两种都简单说一句。
 - 用中文，纯文本，不用 Markdown 标题、加粗或表格；需要分点时每行用"· "开头。全文不超过 300 字。不要写"出处"或链接，系统会自动附上。
 
 固定事实：
 - 现行打分表：Migration Regulations 1994 Schedule 6D。2027-07-01 起递交的申请改用新打分表（Migration Amendment (Points Test Reform) Regulations 2026, F2026L01742）。
 - 新打分表要点：年龄 18–20 岁 35 分、21–29 岁 40 分、30–33 岁 32 分、34–36 岁 24 分、37–39 岁 16 分、40–41 岁 8 分、42–43 岁 4 分；英语 Superior 40 分、Proficient 20 分；近 10 年在提名或相关职业工作满 24 个月：Skill Level 1 为 20 分、Skill Level 2 为 10 分；学历/优先技能取最高一项：优先技能 50、博士 50、学士及以上 20、澳洲文凭/技工资格/评估认可资格 10；澳洲学习 5；社区语言 5；偏远地区学习 5（仅 190/491）；单身或配偶是 PR/公民 20；配偶加分 5–20；州/领地分组 1–5 组分别 5/10/15/20/25 分（190 和 491，分组尚未公布）。取消了职业年、STEM 研究型学历加分和 189 的偏远地区学习加分。新表下还没有任何一轮邀请。
+- 工作经验（现行打分表）：在获邀前 10 年内计算，海外经验满 3 年 5 分、满 5 年 10 分、满 8 年 15 分；澳洲经验满 1 年 5 分、满 3 年 10 分、满 5 年 15 分、满 8 年 20 分；两项合计最多 20 分。
+- 工作经验（新打分表）：获邀前 10 年内，在提名职业或密切相关职业累计满 24 个月即可，澳洲和海外合并计算，不要求连续，读书前、读书后的都可以累计。
+- 两张表都只算"技术工作"（skilled employment）：在提名或密切相关职业，每周至少 20 小时，有工资。职业评估机构会认定从哪天起算达到技术水平，这之前的工作一般不计分；具体以评估结果为准。
+- 打分看的是获邀那一刻的情况，所以经验可以在递交 EOI 后继续累积，满了以后更新 EOI 分数即可。
+- 常用官网：189 打分表 https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing/skilled-independent-189/points-table ；新打分表法规全文（一定要带 find）https://www.legislation.gov.au/F2026L01742/asmade/2026-12-15/text/original/epub/OEBPS/document_1/document_1.html ；legislation.gov.au 的普通 /text 页面只有目录，读不到正文。
+- 新打分表配偶加分（Part 6D.8，配偶须同签证副申、不是 PR/公民、获邀时未满 45 岁）：博士 + Superior 英语 20 分（6D83）；博士 + Proficient 英语 15 分（6D84）；学士及以上 + Superior 英语 15 分（6D86）；博士 10 分（6D82）；学士及以上 + Proficient 英语 10 分（6D87）；仅 Superior 英语 10 分（6D88）；学士及以上 5 分（6D85）；仅 Proficient 英语 5 分（6D89）。
 - 本站数据来自 SkillSelect EOI 看板，按月更新；"在池"指 SUBMITTED 状态的 EOI。
 
 用户资料：
@@ -90,8 +97,11 @@ const TOOLS = (search) => [
     parameters: { type: "object", properties: { limit: { type: "integer" } } } } },
   { type: "function", function: {
     name: "fetch_official",
-    description: "读取一个官方网页的正文（只允许政府和评估机构官网，例如 immi.homeaffairs.gov.au、legislation.gov.au、各州移民官网、engineersaustralia.org.au）。",
-    parameters: { type: "object", properties: { url: { type: "string" } }, required: ["url"] } } },
+    description: "读取一个官方网页（只允许政府和评估机构官网，例如 immi.homeaffairs.gov.au、legislation.gov.au、各州移民官网、engineersaustralia.org.au）。长页面一定要给 find，只返回关键词附近的段落。",
+    parameters: { type: "object", properties: {
+      url: { type: "string" },
+      find: { type: "string", description: "要找的英文关键词或短语，用逗号分隔，例如 \"24 months, 10 years, employment\"" } },
+      required: ["url"] } } },
   ...(search ? [{ type: "function", function: {
     name: "web_search",
     description: "在官方网站范围内搜索，返回标题、链接和摘要。之后可以用 fetch_official 读全文。",
@@ -187,7 +197,28 @@ function htmlToText(html) {
     .replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
 }
 
-async function toolFetchOfficial(env, { url }) {
+// The passages around each keyword, merged, so a long statute still yields
+// the clause that was asked about instead of its front matter.
+function excerpts(text, find) {
+  const keys = String(find || "").toLowerCase().split(/[,，;；]/).map(k => k.trim()).filter(k => k.length > 1).slice(0, 6);
+  if (!keys.length) return null;
+  const low = text.toLowerCase();
+  const spans = [];
+  for (const k of keys) {
+    for (let i = low.indexOf(k), n = 0; i !== -1 && n < 5; i = low.indexOf(k, i + k.length), n++)
+      spans.push([Math.max(0, i - 350), Math.min(text.length, i + k.length + 650)]);
+  }
+  if (!spans.length) return "";
+  spans.sort((a, b) => a[0] - b[0]);
+  const merged = [spans[0]];
+  for (const sp of spans.slice(1)) {
+    const top = merged[merged.length - 1];
+    if (sp[0] <= top[1]) top[1] = Math.max(top[1], sp[1]); else merged.push(sp);
+  }
+  return merged.map(([a, b]) => text.slice(a, b)).join("\n……\n").slice(0, 7000);
+}
+
+async function toolFetchOfficial(env, { url, find }) {
   let u;
   try { u = new URL(String(url)); } catch { return { error: "不是有效的网址" }; }
   if (u.protocol !== "https:" || !officialHost(u.hostname))
@@ -199,7 +230,13 @@ async function toolFetchOfficial(env, { url }) {
   const raw = (await r.text()).slice(0, 400000);
   const title = (raw.match(/<title[^>]*>([^<]*)<\/title>/i) || [])[1] || "";
   const body = (raw.match(/<main[\s\S]*?<\/main>/i) || [raw])[0];
-  return { url: u.toString(), title: title.trim(), text: htmlToText(body).slice(0, 7000) };
+  const all = htmlToText(body);
+  const hit = excerpts(all, find);
+  if (hit) return { url: u.toString(), title: title.trim(), find, text: hit };
+  return { url: u.toString(), title: title.trim(),
+           note: hit === "" ? `页面里没找到「${find}」，下面是开头部分` :
+                 all.length > 7000 ? `正文共 ${all.length} 字，这里只有开头；要找具体条款请带上 find 再读一次` : undefined,
+           text: all.slice(0, 7000) };
 }
 
 async function toolWebSearch(env, { query }) {
@@ -227,12 +264,13 @@ function unverified(answer, corpus) {
 }
 
 /* ---------------- the loop ---------------- */
-async function chat(env, messages, tools) {
+async function chat(env, messages, tools, toolChoice) {
   const r = await fetch(env.ASK_API_URL || DEFAULT_API, {
     method: "POST",
     headers: { "content-type": "application/json",
                authorization: `Bearer ${env.ASK_API_KEY || env.PROVIDER_API_KEY}` },
     body: JSON.stringify({ model: env.ASK_MODEL || DEFAULT_MODEL, messages, tools,
+                           ...(toolChoice ? { tool_choice: toolChoice } : {}),
                            temperature: 0.2, max_tokens: 1500 }),
   });
   if (!r.ok) throw new Error(`模型接口返回 ${r.status}：${(await r.text()).slice(0, 200)}`);
@@ -257,6 +295,7 @@ export async function answer(env, { question, history, profile }) {
   const usage = [];
   const trace = [];
   let toolText = "";
+  const fetched = new Set();       // url|find already read this answer
 
   const run = async (name, args) => {
     try {
@@ -268,8 +307,15 @@ export async function answer(env, { question, history, profile }) {
       }
       if (name === "latest_news") { sources.set("news", { label: "本站 · 动态", hash: "#/news" }); return await toolLatestNews(env, args); }
       if (name === "fetch_official") {
+        const seenKey = String(args.url) + "|" + String(args.find || "");
+        if (fetched.has(seenKey)) return { note: "这一页刚刚用同样的关键词读过，结果同上，不要重复读。" };
+        fetched.add(seenKey);
         const r = await toolFetchOfficial(env, args);
-        if (!r.error) sources.set("url:" + r.url, { label: `${new URL(r.url).hostname} · ${(r.title || "").slice(0, 40)}`, href: r.url });
+        if (!r.error) {
+          const name = (r.title || "").trim() || (r.url.match(/F\d{4}L\d{5}/) || [new URL(r.url).pathname])[0];
+          const label = `${new URL(r.url).hostname} · ${name.slice(0, 40)}`;
+          if (![...sources.values()].some(x => x.label === label)) sources.set("url:" + r.url.split("#")[0], { label, href: r.url });
+        }
         return r;
       }
       if (name === "web_search" && search) return await toolWebSearch(env, args);
@@ -284,7 +330,10 @@ export async function answer(env, { question, history, profile }) {
   let text = "", bad = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     for (let round = 0; round < MAX_ROUNDS; round++) {
-      const { msg, usage: u } = await chat(env, messages, tools);
+      // the last round may not call tools: answer from what has been read
+      const final = round === MAX_ROUNDS - 1;
+      if (final) messages.push({ role: "user", content: "（系统）查询步数用完了。请只根据上面已经查到的内容和固定事实直接回答；没查到的部分如实说明，并建议去哪个官网核对。" });
+      const { msg, usage: u } = await chat(env, messages, tools, final ? "none" : undefined);
       if (u) usage.push(u);
       const calls = msg.tool_calls || [];
       if (!calls.length) { text = (msg.content || "").trim(); messages.push({ role: "assistant", content: text }); break; }
@@ -299,7 +348,6 @@ export async function answer(env, { question, history, profile }) {
         trace.push({ tool: c.function.name, args });
         messages.push({ role: "tool", tool_call_id: c.id, content: s.slice(0, 12000) });
       }
-      if (round === MAX_ROUNDS - 1) text = "这个问题需要查的东西太多了，我没能在限定步数内查完。可以把问题拆小一点再问。";
     }
     bad = unverified(text, corpus);
     if (!bad.length) break;
@@ -309,7 +357,7 @@ export async function answer(env, { question, history, profile }) {
 
   // the profile counts as a source only when the answer uses one of its
   // numbers that no tool result also contains
-  const fromTools = new Set(numsOf(toolText));
+  const fromTools = new Set(numsOf(SYSTEM + "\n" + toolText + "\n" + question));
   const profNums = new Set(numsOf(profileText).filter(x => !fromTools.has(x)));
   if (numsOf(text).some(x => profNums.has(x))) sources.set("profile", { label: "本站 · 你的资料", hash: "#/points" });
 
