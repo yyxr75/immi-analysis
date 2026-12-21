@@ -1,6 +1,17 @@
 {
  "items": [
   {
+   "id": "page-sa-news-3be0b8335ffc",
+   "found": "2026-12-21",
+   "kind": "state page changed",
+   "page": "sa-news",
+   "url": "https://migration.sa.gov.au/news",
+   "diff": [
+    "21st Dec 2026 Invitations issued Invitations issued - 18 December 2026 Read More",
+    "(removed) 24th Nov 2025 Other news More than 2000 places available for South Australia’s 2025-2026 allocations Read More"
+   ]
+  },
+  {
    "id": "page-sa-news-1766942dcbe5",
    "found": "2026-12-18",
    "kind": "state page changed",
