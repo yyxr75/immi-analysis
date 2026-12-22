@@ -1,6 +1,18 @@
 {
  "items": [
   {
+   "id": "page-wa-snmp-fda20231b7ba",
+   "found": "2026-12-22",
+   "kind": "state page changed",
+   "page": "wa-snmp",
+   "url": "https://migration.wa.gov.au/our-services-support/state-nominated-migration-program",
+   "diff": [
+    "you can provide a Skills Assessment for the occupation 23399 Engineering Professional, or with",
+    "included.",
+    "If you are applying for a listed specialisation under the occupation 233999 Engineering Professionals nec, your nominated specialisation must be stated on your employment contract."
+   ]
+  },
+  {
    "id": "page-sa-news-3be0b8335ffc",
    "found": "2026-12-21",
    "kind": "state page changed",
